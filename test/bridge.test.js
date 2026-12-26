@@ -7,7 +7,7 @@ const cfg={port:0,mode:'test',localToken:'local-test-token-012345678901234567890
 const messages=[{role:'system',content:'PRIVATE CHARACTER CARD MUST NOT LEAK'},{role:'assistant',content:'SECRET CHAT HISTORY'},{role:'user',content:'DOT BRIDGE TEST'}];
 const payload={model:MODEL,messages,stream:true};
 const response=d=>new Response(JSON.stringify({ok:true,...d}),{headers:{'Content-Type':'application/json'}});
-function fakeSlack({privateChannel=false, rejectPost=false, badIdentity=false, mismatchReply=false, extraMember=false}={}){
+function fakeSlack({privateChannel=false, rejectPost=false, badIdentity=false, mismatchReply=false, extraMember=false, separator="\n"}={}){
   let writes=0,packet='',reads=0;
   const fetchImpl=async(url,opts)=>{
     assert.equal(url.hostname,'slack.com');assert.equal(opts.headers.Authorization,'Bearer '+cfg.slackToken);
@@ -24,7 +24,7 @@ function fakeSlack({privateChannel=false, rejectPost=false, badIdentity=false, m
         return response({messages:[
           {ts:'123.456',user:cfg.owner,text:packet},
           {ts:'124.001',thread_ts:'123.456',user:cfg.owner,text:'DOT-BRIDGE-RESULT '+cfg.runId+'\nnot a Dot result'},
-          {ts:'124.002',thread_ts:mismatchReply?'other':'123.456',user:cfg.bot,text:'DOT-BRIDGE-RESULT '+cfg.runId+'\nA clockwork bird sings. '+cfg.runId+' gleams.'}
+          {ts:'124.002',thread_ts:mismatchReply?'other':'123.456',user:cfg.bot,text:'DOT-BRIDGE-RESULT '+cfg.runId+separator+'A clockwork bird sings. '+cfg.runId+' gleams.'}
         ]});
       default:throw Error('unexpected route');
     }
@@ -82,4 +82,12 @@ test('wrong thread is ignored and timeout never resends',async()=>{
   let now=0;const mock=fakeSlack({mismatchReply:true}),c={...cfg,waitMs:10,pollMs:5};
   await assert.rejects(new SlackTransport(c,{fetchImpl:mock.fetchImpl,now:()=>now,sleepImpl:async ms=>{now+=ms;}}).complete(payload),/timeout/);
   assert.equal(mock.writes,1);assert.ok(mock.reads>=1);
+});
+
+test('Slack header normalization accepts newline or spaces, only from the matched bot and thread',async()=>{
+  for(const separator of ['\n',' ','  ','\n\n']){
+    const mock=fakeSlack({separator});
+    const r=await new SlackTransport(cfg,{fetchImpl:mock.fetchImpl}).complete(payload);
+    assert.equal(r.text,'A clockwork bird sings. '+cfg.runId+' gleams.');
+  }
 });

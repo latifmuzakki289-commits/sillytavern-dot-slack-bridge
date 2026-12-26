@@ -67,16 +67,16 @@ export class SlackTransport {
     // No retries for writes, even on uncertainty. No mentions or previews.
     const sent=await this.call('chat.postMessage',{channel:c.channel,text:packet,mrkdwn:false,link_names:false,unfurl_links:false,unfurl_media:false,client_msg_id:randomUUID()},{post:true,signal});
     if(sent.channel!==c.channel || !/^\d+\.\d+$/.test(sent.ts||'') || sent.message?.user!==c.owner) throw new BridgeError(502,'Slack write receipt identity mismatch; not retried');
-    const ts=sent.ts, end=this.now()+c.waitMs, prefix='DOT-BRIDGE-RESULT '+data.request_id+'\n';
+    const ts=sent.ts, end=this.now()+c.waitMs, header='DOT-BRIDGE-RESULT '+data.request_id;
     while(this.now()<end && !signal?.aborted) {
       let thread;
       try {thread=await this.call('conversations.replies',{channel:c.channel,ts,limit:15},{signal});}
       catch(e) {if(e.status===429){if(this.now()+e.retryMs>=end) break;await this.sleep(e.retryMs);continue;} throw e;}
       // Never accept the user's own message or a third party/bot. Use the exact original thread.
-      const matches=(thread.messages||[]).filter(m=>m.ts!==ts && m.thread_ts===ts && m.user===c.bot && typeof m.text==='string' && m.text.startsWith(prefix));
+      const matches=(thread.messages||[]).filter(m=>m.ts!==ts && m.thread_ts===ts && m.user===c.bot && typeof m.text==='string' && m.text.startsWith(header) && /^[\r\n\t ]+/.test(m.text.slice(header.length)));
       if(matches.length>1) throw new BridgeError(502,'Multiple matching Dot results; refusing ambiguous response');
       if(matches.length===1){
-        const text=matches[0].text.slice(prefix.length);
+        const text=matches[0].text.slice(header.length).replace(/^[\r\n\t ]+/,'');
         if(!text.trim()) throw new BridgeError(502,'Empty Dot result');
         if(text.startsWith('DOT-BRIDGE-ERROR ')) throw new BridgeError(502,'Dot reported failure; no model substitution');
         return {text,requestId:data.request_id,parentTs:ts,resultTs:matches[0].ts};
