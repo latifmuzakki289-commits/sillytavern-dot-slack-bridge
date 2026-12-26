@@ -1,0 +1,11 @@
+{
+  "display_name": "Dot Slack Bridge (one-turn test)",
+  "loading_order": 500,
+  "requires": [],
+  "optional": [],
+  "js": "ui/index.js",
+  "css": "ui/style.css",
+  "author": "Dot Slack Bridge contributors",
+  "version": "0.1.0",
+  "auto_update": false
+}

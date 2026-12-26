@@ -1,0 +1,15 @@
+display_information:
+  name: Dot Slack Bridge Test
+  description: Local one-turn personal test transport
+oauth_config:
+  scopes:
+    user:
+      - chat:write
+      - channels:read
+      - channels:history
+      - groups:read
+      - groups:history
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
